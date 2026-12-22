@@ -1,7 +1,8 @@
 # Immich AIO
 
-This builds one container from the Immich v4 server and machine-learning
-images, Valkey 9, and PostgreSQL 19 with VectorChord 1.5.0.
+This builds one container from the current stable Immich server and
+machine-learning release images, Valkey 9, and PostgreSQL 19 with
+VectorChord 1.5.0.
 
 ## Build
 
