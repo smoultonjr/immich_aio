@@ -1,5 +1,7 @@
+ARG ML_TAG=release
+
 FROM ghcr.io/immich-app/immich-server:release AS server
-FROM ghcr.io/immich-app/immich-machine-learning:release-cuda AS ml
+FROM ghcr.io/immich-app/immich-machine-learning:${ML_TAG} AS ml
 FROM docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91 AS valkey
 FROM pgvector/pgvector:0.8.7-pg19-trixie
 
@@ -27,10 +29,9 @@ COPY --from=server /build /build
 
 COPY --from=ml /opt/venv /opt/venv
 COPY --from=ml /usr/src/immich_ml /usr/src/immich_ml
-COPY --from=ml /usr/local/bin/python3.13 /usr/local/bin/python3.13
-COPY --from=ml /usr/local/lib/libpython3.13.so.1.0 /usr/local/lib/libpython3.13.so.1.0
+COPY --from=ml /usr/local/bin/python3* /usr/local/bin/
+COPY --from=ml /usr/local/lib/libpython3.13.so* /usr/local/lib/
 COPY --from=ml /usr/local/lib/python3.13 /usr/local/lib/python3.13
-COPY --from=ml /usr/lib/libmimalloc.so /usr/lib/libmimalloc.so
 
 ENV PATH="/opt/venv/bin:${PATH}" \
     TZ=America/New_York \
@@ -41,7 +42,11 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     IMMICH_CONFIG_MACHINE_LEARNING_URLS=http://127.0.0.1:3003
 
 COPY entrypoint.sh /entrypoint.sh
-RUN ln -s python3.13 /usr/local/bin/python3 \
+RUN if [ -x /usr/local/bin/python3.13 ]; then \
+      ln -sfn python3.13 /usr/local/bin/python3; \
+    elif [ -x /usr/local/bin/python3 ]; then \
+      ln -sfn python3 /usr/local/bin/python3.13; \
+    fi \
     && ldconfig \
     && chmod +x /entrypoint.sh
 
