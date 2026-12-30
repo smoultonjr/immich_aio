@@ -42,6 +42,36 @@ random_page_cost = 1.2
 EOF
 chown postgres:postgres "$PGDATA/immich-postgresql.conf"
 
+# Runs on every exit, including "docker stop": stop Immich first, then close the
+# database properly. Kept short so it fits inside Docker's 10 second default.
+app_pid=""
+ml_pid=""
+cleanup() {
+    local status=$?
+    trap - EXIT
+    trap "" INT TERM
+    set +e
+    echo "Stopping Immich..."
+    [[ -n "$ml_pid" ]] && kill -TERM "$ml_pid" 2>/dev/null
+    if [[ -n "$app_pid" ]]; then
+        kill -TERM "$app_pid" 2>/dev/null
+        for _ in {1..50}; do
+            kill -0 "$app_pid" 2>/dev/null || break
+            sleep 0.1
+        done
+        kill -KILL "$app_pid" 2>/dev/null
+    fi
+    valkey-cli shutdown >/dev/null 2>&1
+    if [[ -s "$PGDATA/postmaster.pid" ]]; then
+        echo "Stopping PostgreSQL..."
+        runuser -u postgres -- /usr/lib/postgresql/19/bin/pg_ctl \
+            -D "$PGDATA" -m fast -w -t 60 stop
+    fi
+    exit "$status"
+}
+trap cleanup EXIT
+trap "exit 0" INT TERM
+
 runuser -u postgres -- /usr/lib/postgresql/19/bin/pg_ctl \
     -D "$PGDATA" \
     -l "$PGDATA/postgresql.log" \
@@ -78,6 +108,7 @@ PYTHONPATH=/usr/src \
 HF_HOME=/cache/ml/hf-cache \
 MACHINE_LEARNING_CACHE_FOLDER=/cache/ml \
     /opt/venv/bin/python -m immich_ml &
+ml_pid=$!
 
 export DB_HOSTNAME=127.0.0.1
 export DB_USERNAME="$POSTGRES_USER"
@@ -86,4 +117,6 @@ export DB_DATABASE_NAME="$POSTGRES_DB"
 export REDIS_HOSTNAME=127.0.0.1
 
 cd /usr/src/app/server
-exec /usr/src/app/server/bin/start.sh
+/usr/src/app/server/bin/start.sh &
+app_pid=$!
+wait "$app_pid"
