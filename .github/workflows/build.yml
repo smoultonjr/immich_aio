@@ -10,7 +10,18 @@ on:
 
 jobs:
   build:
+    name: Build ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Standard
+            tag: latest
+            ml_tag: release
+          - name: CUDA
+            tag: latest-cuda
+            ml_tag: release-cuda
     permissions:
       contents: read
       packages: write
@@ -30,4 +41,6 @@ jobs:
           context: .
           push: true
           no-cache: true
-          tags: ghcr.io/${{ github.repository_owner }}/immich-aio:latest
+          build-args: |
+            ML_TAG=${{ matrix.ml_tag }}
+          tags: ghcr.io/${{ github.repository_owner }}/immich-aio:${{ matrix.tag }}
