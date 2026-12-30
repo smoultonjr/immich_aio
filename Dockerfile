@@ -1,5 +1,5 @@
 FROM ghcr.io/immich-app/immich-server:release AS server
-FROM ghcr.io/immich-app/immich-machine-learning:release AS ml
+FROM ghcr.io/immich-app/immich-machine-learning:release-cuda AS ml
 FROM docker.io/valkey/valkey:9@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91 AS valkey
 FROM pgvector/pgvector:0.8.7-pg19-trixie
 
